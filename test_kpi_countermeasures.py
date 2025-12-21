@@ -7,6 +7,7 @@ import sys
 import os
 import json
 import tempfile
+import subprocess
 
 def test_countermeasure_1_input_validation():
     """Test input validation and sanitization"""
@@ -26,7 +27,6 @@ def test_countermeasure_1_input_validation():
         config_file = f.name
     
     # Run with invalid config using subprocess for safety
-    import subprocess
     result = subprocess.run(
         ['python3', 'kpi_runner.py', config_file],
         capture_output=True,
@@ -62,7 +62,6 @@ def test_countermeasure_2_exception_handling():
         os.rename(bad_file, 'kpi_data.json')
         
         # Run script - should handle gracefully
-        import subprocess
         result = subprocess.run(
             ['python3', 'kpi_runner.py'],
             capture_output=True,
@@ -110,7 +109,6 @@ def test_countermeasure_3_resource_limits():
     os.rename(large_file, 'kpi_data.json')
     
     # Run script
-    import subprocess
     result = subprocess.run(
         ['python3', 'kpi_runner.py'],
         capture_output=True,
@@ -141,7 +139,6 @@ def test_countermeasure_4_graceful_degradation():
         os.rename('kpi_data.json', 'kpi_data.json.test_backup')
     
     # Run script - should use sample data
-    import subprocess
     result = subprocess.run(
         ['python3', 'kpi_runner.py'],
         capture_output=True,
@@ -183,7 +180,6 @@ def test_threshold_alerts():
     os.rename(threshold_file, 'kpi_data.json')
     
     # Run and capture output
-    import subprocess
     result = subprocess.run(
         ['python3', 'kpi_runner.py'],
         capture_output=True,

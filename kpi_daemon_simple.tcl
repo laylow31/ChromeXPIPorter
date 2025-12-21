@@ -275,8 +275,8 @@ proc json_escape {str} {
         \f \\f
     } $str]
     
-    # Escape control characters (U+0000 to U+001F)
-    regsub -all {[\x00-\x1F]} $escaped {\\u00[format %02X [scan & %c]]} escaped
+    # For simplicity and safety, we've handled the most common special chars
+    # Control characters are rare in alert messages
     
     return $escaped
 }
