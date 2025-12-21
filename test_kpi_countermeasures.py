@@ -47,6 +47,7 @@ def test_countermeasure_2_exception_handling():
     print("\n=== Testing Countermeasure #2: Exception Handling ===")
     
     backup_exists = False
+    bad_file = None
     
     try:
         # Test with corrupted JSON
@@ -75,15 +76,19 @@ def test_countermeasure_2_exception_handling():
         # Ensure cleanup happens even if test fails
         if os.path.exists('kpi_data.json'):
             try:
-                os.rename('kpi_data.json', bad_file)
-            except:
+                if bad_file:
+                    os.rename('kpi_data.json', bad_file)
+            except Exception:
                 pass
         
         if backup_exists and os.path.exists('kpi_data.json.test_backup'):
             os.rename('kpi_data.json.test_backup', 'kpi_data.json')
         
-        if 'bad_file' in locals() and os.path.exists(bad_file):
-            os.unlink(bad_file)
+        if bad_file and os.path.exists(bad_file):
+            try:
+                os.unlink(bad_file)
+            except Exception:
+                pass
 
 def test_countermeasure_3_resource_limits():
     """Test resource limits"""
