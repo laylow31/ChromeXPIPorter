@@ -1,0 +1,7 @@
+{
+  "conversions": 45,
+  "total_visitors": 1500,
+  "errors": 12,
+  "total_requests": 5000,
+  "latencies_ms": [120, 150, 95, 200, 180, 110, 300, 85, 140, 160]
+}

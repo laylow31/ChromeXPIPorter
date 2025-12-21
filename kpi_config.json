@@ -1,0 +1,18 @@
+{
+  "thresholds": {
+    "conversion_rate": {
+      "min": 0.02,
+      "max": 1.0
+    },
+    "error_rate": {
+      "min": 0.0,
+      "max": 0.05
+    },
+    "latency_ms": {
+      "min": 0.0,
+      "max": 5000.0
+    }
+  },
+  "data_file": "kpi_data.json",
+  "max_file_size": 10485760
+}

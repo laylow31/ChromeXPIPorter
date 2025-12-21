@@ -1,1 +1,12 @@
 /dist/
+
+# KPI Monitoring System
+kpi_events.db
+kpi_events.db-journal
+kpi_daemon.log
+kpi_daemon.log.old
+kpi_logs/
+test_*.json
+*.pyc
+__pycache__/
+test_tcl_packages.tcl
