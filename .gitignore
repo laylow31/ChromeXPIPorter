@@ -10,3 +10,4 @@ test_*.json
 *.pyc
 __pycache__/
 test_tcl_packages.tcl
+test_data.json
