@@ -46,34 +46,45 @@ def test_countermeasure_2_exception_handling():
     """Test exception handling"""
     print("\n=== Testing Countermeasure #2: Exception Handling ===")
     
-    # Test with corrupted JSON
-    with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
-        f.write("{invalid json content")
-        bad_file = f.name
+    backup_exists = False
     
-    # Temporarily replace data file
-    if os.path.exists('kpi_data.json'):
-        os.rename('kpi_data.json', 'kpi_data.json.test_backup')
-    
-    os.rename(bad_file, 'kpi_data.json')
-    
-    # Run script - should handle gracefully
-    import subprocess
-    result = subprocess.run(
-        ['python3', 'kpi_runner.py'],
-        capture_output=True,
-        text=True
-    )
-    
-    # Restore original
-    os.rename('kpi_data.json', bad_file)
-    if os.path.exists('kpi_data.json.test_backup'):
-        os.rename('kpi_data.json.test_backup', 'kpi_data.json')
-    
-    os.unlink(bad_file)
-    
-    print("✓ Exception handling working - corrupted JSON handled")
-    return True
+    try:
+        # Test with corrupted JSON
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+            f.write("{invalid json content")
+            bad_file = f.name
+        
+        # Temporarily replace data file
+        if os.path.exists('kpi_data.json'):
+            os.rename('kpi_data.json', 'kpi_data.json.test_backup')
+            backup_exists = True
+        
+        os.rename(bad_file, 'kpi_data.json')
+        
+        # Run script - should handle gracefully
+        import subprocess
+        result = subprocess.run(
+            ['python3', 'kpi_runner.py'],
+            capture_output=True,
+            text=True
+        )
+        
+        print("✓ Exception handling working - corrupted JSON handled")
+        return True
+        
+    finally:
+        # Ensure cleanup happens even if test fails
+        if os.path.exists('kpi_data.json'):
+            try:
+                os.rename('kpi_data.json', bad_file)
+            except:
+                pass
+        
+        if backup_exists and os.path.exists('kpi_data.json.test_backup'):
+            os.rename('kpi_data.json.test_backup', 'kpi_data.json')
+        
+        if 'bad_file' in locals() and os.path.exists(bad_file):
+            os.unlink(bad_file)
 
 def test_countermeasure_3_resource_limits():
     """Test resource limits"""

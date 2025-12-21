@@ -273,6 +273,27 @@ proc log_error {error_type error_message} {
 }
 
 #
+# Escape string for JSON
+#
+proc json_escape {str} {
+    # Escape special characters for JSON
+    set escaped [string map {
+        \\ \\\\
+        \" \\\"
+        \n \\n
+        \r \\r
+        \t \\t
+        \b \\b
+        \f \\f
+    } $str]
+    
+    # Escape control characters (U+0000 to U+001F)
+    regsub -all {[\x00-\x1F]} $escaped {\\u00[format %02X [scan & %c]]} escaped
+    
+    return $escaped
+}
+
+#
 # Send alert to webhook with rate limiting
 #
 proc send_alert {message} {
@@ -289,10 +310,11 @@ proc send_alert {message} {
     
     log_message "Sending alert: $message"
     
-    # Prepare JSON payload
-    set payload [format {{"text": "%s", "timestamp": "%s"}} \
-        [string map {\" \\\"} $message] \
-        [clock format [clock seconds] -format "%Y-%m-%dT%H:%M:%SZ"]]
+    # Prepare JSON payload with proper escaping
+    set escaped_msg [json_escape $message]
+    set timestamp [clock format [clock seconds] -format "%Y-%m-%dT%H:%M:%SZ"]
+    
+    set payload "{\"text\": \"$escaped_msg\", \"timestamp\": \"$timestamp\"}"
     
     # Send HTTP POST request
     if {[catch {

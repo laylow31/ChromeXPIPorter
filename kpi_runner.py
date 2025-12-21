@@ -145,13 +145,12 @@ class KPIRunner:
         Crash Countermeasure #2: Exception handling for division by zero
         """
         try:
+            import math
             if denominator == 0:
                 return 0.0
             result = numerator / denominator
-            # Ensure result is finite
-            if not (result == result):  # NaN check
-                return 0.0
-            if result == float('inf') or result == float('-inf'):
+            # Ensure result is finite and not NaN
+            if math.isnan(result) or math.isinf(result):
                 return 0.0
             return result
         except (ZeroDivisionError, TypeError, ValueError):
