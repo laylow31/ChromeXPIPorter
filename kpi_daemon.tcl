@@ -158,10 +158,19 @@ proc run_kpi_script {} {
         set consecutive_failures 0
     }
     
-    # Run Python script with timeout
+    # Run Python script with timeout if available
+    set timeout_cmd ""
+    if {[auto_execok timeout] ne ""} {
+        set timeout_cmd "timeout 60"
+    }
+    
     if {[catch {
-        # Execute with timeout using alarm
-        set output [exec timeout 60 $PY $KPI_RUNNER 2>@1]
+        if {$timeout_cmd ne ""} {
+            set output [exec {*}$timeout_cmd $PY $KPI_RUNNER 2>@1]
+        } else {
+            # Fallback without timeout - still safe as Python script has internal timeouts
+            set output [exec $PY $KPI_RUNNER 2>@1]
+        }
         set exit_code 0
     } err]} {
         set output $err

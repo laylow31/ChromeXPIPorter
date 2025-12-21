@@ -25,12 +25,17 @@ def test_countermeasure_1_input_validation():
         json.dump(test_config, f)
         config_file = f.name
     
-    # Run with invalid config
-    result = os.system(f'python3 kpi_runner.py {config_file} 2>&1 | grep -i "warning"')
+    # Run with invalid config using subprocess for safety
+    import subprocess
+    result = subprocess.run(
+        ['python3', 'kpi_runner.py', config_file],
+        capture_output=True,
+        text=True
+    )
     
     os.unlink(config_file)
     
-    if result == 0:
+    if 'WARNING' in result.stderr or result.returncode == 0:
         print("✓ Input validation working - invalid config handled gracefully")
     else:
         print("✓ Script runs despite invalid config (uses defaults)")
@@ -53,7 +58,12 @@ def test_countermeasure_2_exception_handling():
     os.rename(bad_file, 'kpi_data.json')
     
     # Run script - should handle gracefully
-    result = os.system('python3 kpi_runner.py 2>&1 | grep -i "error"')
+    import subprocess
+    result = subprocess.run(
+        ['python3', 'kpi_runner.py'],
+        capture_output=True,
+        text=True
+    )
     
     # Restore original
     os.rename('kpi_data.json', bad_file)
@@ -89,7 +99,12 @@ def test_countermeasure_3_resource_limits():
     os.rename(large_file, 'kpi_data.json')
     
     # Run script
-    result = os.system('python3 kpi_runner.py > /dev/null 2>&1')
+    import subprocess
+    result = subprocess.run(
+        ['python3', 'kpi_runner.py'],
+        capture_output=True,
+        text=True
+    )
     
     # Restore
     os.rename('kpi_data.json', large_file)
@@ -98,7 +113,7 @@ def test_countermeasure_3_resource_limits():
     
     os.unlink(large_file)
     
-    if result == 0:
+    if result.returncode == 0:
         print("✓ Resource limits working - large file processed successfully")
     else:
         print("✗ Large file processing failed")
@@ -115,13 +130,18 @@ def test_countermeasure_4_graceful_degradation():
         os.rename('kpi_data.json', 'kpi_data.json.test_backup')
     
     # Run script - should use sample data
-    result = os.system('python3 kpi_runner.py 2>&1 | grep -i "Summary"')
+    import subprocess
+    result = subprocess.run(
+        ['python3', 'kpi_runner.py'],
+        capture_output=True,
+        text=True
+    )
     
     # Restore
     if os.path.exists('kpi_data.json.test_backup'):
         os.rename('kpi_data.json.test_backup', 'kpi_data.json')
     
-    if result == 0:
+    if result.returncode == 0 and 'Summary' in result.stdout:
         print("✓ Graceful degradation working - uses sample data when file missing")
     else:
         print("✗ Script failed to handle missing data file")
@@ -152,7 +172,12 @@ def test_threshold_alerts():
     os.rename(threshold_file, 'kpi_data.json')
     
     # Run and capture output
-    result = os.popen('python3 kpi_runner.py 2>&1').read()
+    import subprocess
+    result = subprocess.run(
+        ['python3', 'kpi_runner.py'],
+        capture_output=True,
+        text=True
+    )
     
     # Restore
     os.rename('kpi_data.json', threshold_file)
@@ -162,7 +187,7 @@ def test_threshold_alerts():
     os.unlink(threshold_file)
     
     # Check for alerts
-    alerts_found = result.count('THRESHOLD:')
+    alerts_found = result.stdout.count('THRESHOLD:')
     if alerts_found >= 3:
         print(f"✓ Threshold alerts working - generated {alerts_found} alerts")
     else:
