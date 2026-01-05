@@ -1,4 +1,11 @@
 import "/libs/jszip.min.js"
+import { TelemetryReversal } from "/security/telemetry-reversal.js"
+import { ExtensionSandbox } from "/security/extension-sandbox.js"
+import { FortressEngine } from "/security/fortress-engine.js"
+
+// Initialize security systems
+FortressEngine.initialize('hardened')
+
 function loadExtension(file){
     let zip = new JSZip()
     return zip.loadAsync(file)
@@ -59,6 +66,17 @@ async function processServiceWorker(ext, serviceWorkerScript, serviceWorkerPath)
 
 async function patchManifest(ext, extId, store, needsOffscreenPolyfill = false){
     let manifest = await ext.file('manifest.json').async('text').then(txt => JSON.parse(txt))
+
+    // SECURITY: Scan for telemetry before processing
+    const telemetryScan = TelemetryReversal.scanExtension({ manifest })
+    if (telemetryScan.total > 0) {
+        console.log(`[SECURITY] Telemetry detected: ${telemetryScan.total} signatures (${telemetryScan.severity})`)
+    }
+
+    // SECURITY: Neutralize telemetry in manifest
+    manifest = TelemetryReversal.removeTelemetryUrls(manifest)
+    manifest = TelemetryReversal.cleanManifest(manifest)
+
     let randomId = (Math.random() + 1).toString(36).substring(2)
     let newExtId = `${extId || randomId}@${store || ""}_CRXInstaller`
 
@@ -97,11 +115,15 @@ async function patchManifest(ext, extId, store, needsOffscreenPolyfill = false){
             delete manifest.background.service_worker
         }
         
-        // Add offscreen polyfill if needed (at the beginning)
+        // SECURITY: Add runtime protection scripts first
+        manifest.background.scripts.unshift("security-reversal-runtime.js")
+        manifest.background.scripts.unshift("security-sandbox-monitor.js")
+
+        // Add offscreen polyfill if needed
         if (needsOffscreenPolyfill) {
             manifest.background.scripts.unshift("offscreenPolyfill.js")
         }
-        
+
         manifest.background.scripts.push("uninstallHandler.js")
     }
 
@@ -109,10 +131,28 @@ async function patchManifest(ext, extId, store, needsOffscreenPolyfill = false){
         delete manifest.update_url
     }
 
+    // SECURITY: Apply sandbox hardening to manifest
+    manifest = ExtensionSandbox.sandboxManifest(manifest)
+
+    // Override the sandbox-generated ID with our custom ID
     manifest.browser_specific_settings = {
         "gecko": {
-            "id": newExtId
+            "id": newExtId,
+            "strict_min_version": "115.0"
         }
+    }
+
+    // SECURITY: Add strict Content Security Policy
+    manifest.content_security_policy = {
+        "extension_pages": "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none';"
+    }
+
+    // SECURITY: Remove externally_connectable to prevent tracking
+    delete manifest.externally_connectable
+
+    // SECURITY: Restore original name (remove sandbox prefix)
+    if (manifest.name && manifest.name.startsWith('[SANDBOXED] ')) {
+        manifest.name = manifest.name.replace('[SANDBOXED] ', '[HARDENED] ')
     }
 
     if(manifest.web_accessible_resources){
@@ -166,24 +206,73 @@ async function checkOffscreenUsage(ext) {
 async function injectScripts(ext, needsOffscreenPolyfill = false){
     let uninstallHandler = await fetch("/injects/uninstallHandler.js").then(res => res.arrayBuffer())
     ext.file("uninstallHandler.js", uninstallHandler)
-    
+
     // Inject offscreen polyfill if needed
     if (needsOffscreenPolyfill) {
         let offscreenPolyfill = await fetch("/injects/offscreenPolyfill.js").then(res => res.arrayBuffer())
         ext.file("offscreenPolyfill.js", offscreenPolyfill)
     }
-    
+
+    // SECURITY: Inject telemetry reversal runtime protection
+    const reversalRuntime = TelemetryReversal.generateRuntimeProtection()
+    ext.file("security-reversal-runtime.js", reversalRuntime)
+
+    // SECURITY: Inject sandbox monitoring
+    const sandboxMonitor = ExtensionSandbox.applyRuntimeMonitoring()
+    ext.file("security-sandbox-monitor.js", sandboxMonitor)
+
+    console.log('[SECURITY] Injected runtime protection scripts')
+
+    return ext
+}
+
+async function stripTelemetryFromScripts(ext) {
+    // SECURITY: Strip telemetry from all JavaScript files
+    let files = Object.keys(ext.files)
+    let strippedCount = 0
+
+    for (let filename of files) {
+        if (filename.endsWith('.js') || filename.endsWith('.mjs')) {
+            try {
+                let file = ext.file(filename)
+                if (file) {
+                    let content = await file.async('text')
+                    let stripped = TelemetryReversal.stripTelemetryCode(content, filename)
+
+                    if (stripped !== content) {
+                        ext.file(filename, stripped)
+                        strippedCount++
+                    }
+                }
+            } catch (e) {
+                console.warn(`[SECURITY] Could not process ${filename}:`, e)
+            }
+        }
+    }
+
+    if (strippedCount > 0) {
+        console.log(`[SECURITY] Stripped telemetry from ${strippedCount} files`)
+    }
+
     return ext
 }
 
 export async function patchExt(file, extId, store){
+    console.log('[SECURITY] Starting hardened extension processing...')
+
     let ext = await loadExtension(file)
-    
+
+    // SECURITY: Strip telemetry from all scripts
+    ext = await stripTelemetryFromScripts(ext)
+
     // Check if offscreen polyfill is needed
     let needsOffscreenPolyfill = await checkOffscreenUsage(ext)
-    
+
     ext = await injectScripts(ext, needsOffscreenPolyfill)
     ext =  await patchManifest(ext, extId, store, needsOffscreenPolyfill)
+
+    console.log('[SECURITY] Extension hardening complete')
+
     return await ext.generateAsync({type: "arraybuffer"})
 }
 
